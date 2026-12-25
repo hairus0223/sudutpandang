@@ -1,5 +1,17 @@
-@import "tailwindcss";
+@import "tailwindcss" source(none);
 @import "tw-animate-css";
+@source "../app/**/*.{js,ts,jsx,tsx}";
+@source "../components/**/*.{js,ts,jsx,tsx}";
+@source "../hooks/**/*.{js,ts,jsx,tsx}";
+@source "../lib/**/*.{js,ts,jsx,tsx}";
+
+/* LightningCSS cannot parse Tailwind arbitrary env()/max() class names. */
+.pb-safe-home {
+  padding-bottom: max(1.5rem, env(safe-area-inset-bottom));
+}
+.pb-safe-footer {
+  padding-bottom: max(0.25rem, env(safe-area-inset-bottom));
+}
 
 @custom-variant dark (&:is(.dark *));
 
@@ -82,22 +94,18 @@ h1 {
 }
 
 button {
-  border-radius: 8px;
-  border: 1px solid transparent;
-  padding: 0.6em 1.2em;
-  font-size: 1em;
-  font-weight: 500;
-  font-family: inherit;
-  background-color: #1a1a1a;
+  /* color: white; */
   cursor: pointer;
-  transition: border-color 0.25s;
+  /* background: transparent; */
+  border: none;
+  /* padding: 0; */
+  -webkit-appearance: none;
+  appearance: none;
 }
-button:hover {
-  border-color: #B59240;
-}
-button:focus,
+
 button:focus-visible {
-  outline: 4px auto -webkit-focus-ring-color;
+  outline: 2px solid rgba(181, 146, 64, 0.65);
+  outline-offset: 2px;
 }
 
 /* ================= MEDIA ================= */
@@ -206,6 +214,39 @@ img {
   perspective: 1000px;
 }
 
+.flip-hidden,
+.flip-visible {
+  transform-style: preserve-3d;
+  backface-visibility: hidden;
+}
+
+.flip-hidden {
+  transform: rotateY(90deg);
+  opacity: 0;
+}
+
+.flip-visible {
+  transform: rotateY(0deg);
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .flip-hidden {
+    transform: none;
+  }
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
 .rotate-y-180 {
   transform-style: preserve-3d;
   backface-visibility: hidden;
@@ -214,4 +255,114 @@ img {
 
 .rotate-y-180:hover {
   transform: rotateY(180deg);
+}
+
+.home-headline-tile {
+  height: 100%;
+  border-radius: 1.05rem;
+  box-shadow:
+    0 0 0 1px rgba(255, 255, 255, 0.08),
+    0 18px 40px rgba(0, 0, 0, 0.45);
+}
+
+.home-headline-hero {
+  box-shadow:
+    0 0 0 1px rgba(232, 200, 114, 0.28),
+    0 24px 60px rgba(0, 0, 0, 0.55);
+}
+
+.home-tile-exit {
+  opacity: 0;
+  transform: scale(1.06);
+}
+
+.home-tile-enter {
+  opacity: 1;
+  transform: scale(1);
+}
+
+.home-kenburns {
+  animation: homeKenBurns 18s ease-in-out infinite alternate;
+  transform-origin: 50% 40%;
+}
+
+.home-film-grain {
+  opacity: 0.07;
+  mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.9'/%3E%3C/svg%3E");
+}
+
+.home-action-menu a,
+.home-action-menu button {
+  color: #fff;
+  font-weight: 500;
+  text-decoration: none;
+  box-shadow: none;
+}
+
+.home-action-menu a:hover,
+.home-action-menu button:hover {
+  color: #fff;
+}
+
+.home-brand-logo {
+  filter: none;
+}
+
+.home-brand-rule {
+  display: block;
+  width: 2.75rem;
+  height: 1px;
+  margin-top: 0.7rem;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    #e8c872,
+    transparent
+  );
+}
+
+.home-brand-kicker {
+  font-size: 0.62rem;
+  letter-spacing: 0.4em;
+  color: #e8c872;
+}
+
+@media (min-width: 640px) {
+  .home-brand-kicker {
+    font-size: 0.72rem;
+    letter-spacing: 0.48em;
+  }
+
+  .home-brand-rule {
+    width: 3.75rem;
+    margin-top: 0.85rem;
+  }
+}
+
+@media (min-width: 1024px) {
+  .home-brand-kicker {
+    font-size: 0.8rem;
+    letter-spacing: 0.5em;
+  }
+}
+
+@keyframes homeKenBurns {
+  from {
+    transform: scale(1);
+  }
+  to {
+    transform: scale(1.08);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .home-kenburns {
+    animation: none;
+  }
+
+  .home-tile-exit,
+  .home-tile-enter {
+    transform: none;
+  }
 }

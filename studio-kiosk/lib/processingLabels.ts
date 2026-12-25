@@ -1,89 +1,19 @@
-import type {
-  GalleryImageData,
-  PackageType,
-  ProcessingPhase,
-  ProcessingStatus,
-} from "@/lib/imageTypes";
+import type { ProcessingStatus } from "@/lib/imageTypes";
 
-/**
- * Infer processing phase for legacy meta without processingPhase field.
- */
-export function inferProcessingPhase(
-  image: Pick<GalleryImageData, "processingPhase" | "variants">,
-  packageType: PackageType
-): ProcessingPhase | null {
-  if (image.processingPhase) return image.processingPhase;
-
-  if (image.variants?.subject) {
-    if (packageType === "ai-photo" && !image.variants?.themed) {
-      return "apply-theme";
-    }
-    if (packageType === "pas-photo" && !image.variants?.passport) {
-      return "apply-passport-bg";
-    }
-  }
-
-  return "remove-bg";
-}
-
-export function isImageProcessing(status?: ProcessingStatus): boolean {
-  return status === "pending" || status === "processing";
-}
+type ProcessingLabelKind = "theme" | "passport" | "default";
 
 export function getProcessingStatusLabel(
-  status?: ProcessingStatus,
-  options?: {
-    packageType?: PackageType;
-    processingPhase?: ProcessingPhase | null;
-    variants?: GalleryImageData["variants"];
-    short?: boolean;
-  }
+  status: ProcessingStatus | undefined,
+  kind: ProcessingLabelKind = "default"
 ): string | null {
-  if (!isImageProcessing(status)) {
-    switch (status) {
-      case "ready":
-        return "Siap";
-      case "failed":
-        return "Gagal";
-      default:
-        return null;
-    }
+  if (status === "pending" || status === "processing") {
+    if (kind === "theme") return "Menyusun latar tema…";
+    if (kind === "passport") return "Menyiapkan pas foto…";
+    return "Memproses foto…";
   }
-
-  const packageType = options?.packageType ?? "self-photo";
-  const phase =
-    options?.processingPhase ??
-    (options?.variants
-      ? inferProcessingPhase(
-          {
-            processingPhase: options.processingPhase,
-            variants: options.variants,
-          },
-          packageType
-        )
-      : "remove-bg");
-
-  if (phase === "apply-theme") {
-    return options?.short ? "Tema AI…" : "Menerapkan tema AI…";
+  if (status === "failed") {
+    if (kind === "theme") return "Latar tema gagal · foto asli tetap ada";
+    return "Gagal memproses";
   }
-
-  if (phase === "apply-passport-bg") {
-    return options?.short ? "Pas foto…" : "Membuat pas foto…";
-  }
-
-  if (packageType === "ai-photo") {
-    return options?.short ? "AI…" : "Menghapus background…";
-  }
-
-  if (packageType === "pas-photo") {
-    return options?.short ? "BG…" : "Menghapus background…";
-  }
-
-  return options?.short ? "Proses…" : "Memproses…";
-}
-
-export function countProcessingImages(
-  images: GalleryImageData[]
-): number {
-  return images.filter((img) => isImageProcessing(img.processingStatus)).length;
+  return null;
 }

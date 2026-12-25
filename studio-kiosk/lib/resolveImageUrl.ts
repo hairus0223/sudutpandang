@@ -1,84 +1,81 @@
-import type { GalleryImageData, PackageType } from "@/lib/imageTypes";
+import type { GalleryImageData, PrintVariant } from "@/lib/imageTypes";
 
-export type ImageUrlContext = "gallery" | "kiosk" | "print";
-
-export type GalleryPreviewVariant = "auto" | "original" | "subject" | "themed";
-
-export const GALLERY_PREVIEW_VARIANTS: {
-  id: GalleryPreviewVariant;
-  label: string;
-}[] = [
-  { id: "auto", label: "Auto" },
-  { id: "original", label: "Original" },
-  { id: "subject", label: "Tanpa BG" },
-  { id: "themed", label: "Bertema" },
-];
-
-export function hasSubjectVariant(image: GalleryImageData): boolean {
-  return Boolean(image.variants?.subject);
+export function resolveGalleryPreviewUrl(image: GalleryImageData): string {
+  return (
+    image.variants?.theme ??
+    image.variants?.passport ??
+    image.variants?.passportSizes?.["3x4"] ??
+    image.variants?.original ??
+    image.url
+  );
 }
 
-export function hasThemedVariant(image: GalleryImageData): boolean {
-  return Boolean(image.variants?.themed);
+export function resolveImageUrl(image: GalleryImageData): string {
+  return resolveGalleryPreviewUrl(image);
 }
 
-/**
- * Resolve gallery preview URL with explicit variant override.
- */
-export function resolveGalleryPreviewUrl(
+export function resolvePrintUrl(
   image: GalleryImageData,
-  packageType: PackageType,
-  variant: GalleryPreviewVariant = "auto"
+  variant: PrintVariant = "original",
+  aiThemeId?: string | null
 ): string {
-  if (variant === "auto") {
-    return resolveImageUrl(image, packageType, "gallery");
+  if (variant === "theme" && image.variants?.theme) {
+    return image.variants.theme;
   }
-
-  if (variant === "original") {
-    return image.variants?.original ?? image.url;
+  if (variant === "ai" && aiThemeId && image.variants?.ai?.[aiThemeId]) {
+    return image.variants.ai[aiThemeId];
   }
-
-  if (variant === "subject" && image.variants?.subject) {
-    return image.variants.subject;
+  if (variant === "passport") {
+    return (
+      image.variants?.subject ??
+      image.variants?.passport ??
+      image.variants?.original ??
+      image.url
+    );
   }
-
-  if (variant === "themed" && image.variants?.themed) {
-    return image.variants.themed;
-  }
-
-  return image.url;
+  return image.variants?.original ?? image.url;
 }
 
-/**
- * Resolve which image URL to load for a given package and UI context.
- */
-export function resolveImageUrl(
+export function hasThemePrintVariant(image: GalleryImageData): boolean {
+  return Boolean(image.variants?.theme);
+}
+
+export function hasAiPrintVariant(
   image: GalleryImageData,
-  packageType: PackageType,
-  context: ImageUrlContext = "gallery"
-): string {
-  if (image.processingStatus === "ready") {
-    if (context !== "gallery") {
-      if (packageType === "pas-photo" && image.variants?.passport) {
-        return image.variants.passport;
-      }
+  aiThemeId?: string | null
+): boolean {
+  if (!aiThemeId) return false;
+  return Boolean(image.variants?.ai?.[aiThemeId]);
+}
 
-      if (packageType === "ai-photo" && image.variants?.themed) {
-        return image.variants.themed;
-      }
+export function hasPassportPrintVariant(image: GalleryImageData): boolean {
+  return Boolean(image.variants?.passport || image.variants?.subject);
+}
 
-      if (
-        (packageType === "ai-photo" || packageType === "pas-photo") &&
-        image.variants?.subject
-      ) {
-        return image.variants.subject;
-      }
-    }
+export function getPassportSizeUrl(
+  image: GalleryImageData,
+  sizeId: string
+): string | null {
+  return image.variants?.passportSizes?.[sizeId] ?? null;
+}
 
-    if (context === "gallery" && packageType === "ai-photo" && image.variants?.themed) {
-      return image.variants.themed;
-    }
-  }
+/** Prefer the flattened 300 DPI JPEG print shops expect, PNG otherwise. */
+export function getPassportDownload(
+  image: GalleryImageData,
+  sizeId: string
+): { url: string; filename: string } | null {
+  const jpg = image.variants?.passportPrintSizes?.[sizeId];
+  if (jpg) return { url: jpg, filename: `pasfoto-${sizeId}-300dpi.jpg` };
 
-  return image.url;
+  const png = image.variants?.passportSizes?.[sizeId];
+  if (png) return { url: png, filename: `pasfoto-${sizeId}.png` };
+
+  return null;
+}
+
+export function getPrintVariantLabel(variant: PrintVariant): string {
+  if (variant === "ai") return "AI";
+  if (variant === "theme") return "Tema";
+  if (variant === "passport") return "Pas foto";
+  return "Asli";
 }
