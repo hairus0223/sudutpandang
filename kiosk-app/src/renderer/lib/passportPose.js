@@ -129,40 +129,8 @@ export function scorePassportPose(head, wasOk = false) {
   };
 }
 
-function parseObjectPosition(value) {
-  const parts = String(value || "50% 50%").trim().split(/\s+/);
-  const toUnit = (token, fallback) => {
-    if (!token) return fallback;
-    if (token === "center") return 0.5;
-    if (token === "left" || token === "top") return 0;
-    if (token === "right" || token === "bottom") return 1;
-    const n = parseFloat(token);
-    return Number.isFinite(n) ? n / 100 : fallback;
-  };
-  return { x: toUnit(parts[0], 0.5), y: toUnit(parts[1], toUnit(parts[0], 0.5)) };
-}
-
 /**
  * Map a point in video intrinsic pixels into an overlay element (0–1).
- * Assumes the video uses object-fit: cover.
+ * Accounts for object-fit: cover and portrait CSS rotation.
  */
-export function mapVideoPointToOverlay(video, overlayEl, x, y) {
-  const vRect = video.getBoundingClientRect();
-  const oRect = overlayEl.getBoundingClientRect();
-  const vw = video.videoWidth || 1;
-  const vh = video.videoHeight || 1;
-  const scale = Math.max(vRect.width / vw, vRect.height / vh);
-  const extraX = vw * scale - vRect.width;
-  const extraY = vh * scale - vRect.height;
-  const pos = parseObjectPosition(
-    typeof window !== "undefined"
-      ? window.getComputedStyle(video).objectPosition
-      : "50% 50%"
-  );
-  const originX = vRect.left - extraX * pos.x;
-  const originY = vRect.top - extraY * pos.y;
-  return {
-    x: (originX + x * scale - oRect.left) / Math.max(1, oRect.width),
-    y: (originY + y * scale - oRect.top) / Math.max(1, oRect.height),
-  };
-}
+export { mapVideoLocalToOverlay as mapVideoPointToOverlay } from "./cameraPreviewLayout.js";

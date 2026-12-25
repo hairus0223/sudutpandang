@@ -125,21 +125,33 @@ export async function triggerBackendCapture(userSlug) {
 
 /**
  * Dev fallback: grab current video frame and POST to API capture/ watcher folder.
- * drawImage uses the raw MediaStream frame (same orientation as live preview — not mirrored).
+ * Applies the same portrait rotation as the live preview so the JPEG matches the TV.
  * @param {HTMLVideoElement | null | undefined} videoEl
+ * @param {{ rotateDeg?: number }} [options]
  */
-export async function triggerWebcamCapture(videoEl) {
+export async function triggerWebcamCapture(videoEl, options = {}) {
   if (!videoEl?.videoWidth || !videoEl.videoHeight) {
     throw new Error("webcam_not_ready");
   }
 
+  const vw = videoEl.videoWidth;
+  const vh = videoEl.videoHeight;
+  const rotateDeg = Number(options.rotateDeg) || 0;
+  const swap = rotateDeg === 90 || rotateDeg === 270;
+
   const canvas = document.createElement("canvas");
-  canvas.width = videoEl.videoWidth;
-  canvas.height = videoEl.videoHeight;
+  canvas.width = swap ? vh : vw;
+  canvas.height = swap ? vw : vh;
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("canvas_unavailable");
   // No horizontal flip — saved JPEG must match what the customer sees on screen.
-  ctx.drawImage(videoEl, 0, 0, canvas.width, canvas.height);
+  if (rotateDeg) {
+    ctx.translate(canvas.width / 2, canvas.height / 2);
+    ctx.rotate((rotateDeg * Math.PI) / 180);
+    ctx.drawImage(videoEl, -vw / 2, -vh / 2, vw, vh);
+  } else {
+    ctx.drawImage(videoEl, 0, 0, canvas.width, canvas.height);
+  }
 
   const blob = await new Promise((resolve, reject) => {
     canvas.toBlob(

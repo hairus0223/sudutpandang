@@ -1,16 +1,40 @@
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  readCameraRotateOverride,
+  resolvePreviewRotateDeg,
+} from "../lib/cameraPreviewLayout.js";
 
 export function useCameraPreview() {
   const videoRef = useRef(null);
   const streamRef = useRef(null);
   const [ready, setReady] = useState(false);
+  const [rotateDeg, setRotateDeg] = useState(0);
+
+  const syncRotate = useCallback(() => {
+    const video = videoRef.current;
+    const portrait =
+      typeof window !== "undefined" && window.innerHeight >= window.innerWidth;
+    setRotateDeg(
+      resolvePreviewRotateDeg({
+        viewportPortrait: portrait,
+        videoWidth: video?.videoWidth || 0,
+        videoHeight: video?.videoHeight || 0,
+        override: readCameraRotateOverride(),
+      })
+    );
+  }, []);
 
   const start = useCallback(async () => {
     try {
-      // 1. Cari device video (capture card) yang tepat, kalau gagal pakai default
       const portrait =
         typeof window !== "undefined" && window.innerHeight >= window.innerWidth;
-      const baseConstraints = portrait
+      const preferBuiltin =
+        import.meta.env.DEV ||
+        import.meta.env.VITE_PREFER_BUILTIN_CAMERA === "true";
+
+      // Capture cards stay 16:9 landscape; portrait TVs are corrected in CSS.
+      // Builtin webcams may actually deliver a tall frame.
+      const baseConstraints = preferBuiltin && portrait
         ? { width: { ideal: 1080 }, height: { ideal: 1920 } }
         : { width: { ideal: 1920 }, height: { ideal: 1080 } };
       let constraints = { video: baseConstraints };
@@ -18,9 +42,6 @@ export function useCameraPreview() {
       if (navigator.mediaDevices?.enumerateDevices) {
         const devices = await navigator.mediaDevices.enumerateDevices();
         const videoInputs = devices.filter((d) => d.kind === "videoinput");
-        const preferBuiltin =
-          import.meta.env.DEV ||
-          import.meta.env.VITE_PREFER_BUILTIN_CAMERA === "true";
 
         const capture = preferBuiltin
           ? null
@@ -41,15 +62,21 @@ export function useCameraPreview() {
         }
       }
 
-      // 2. Minta stream dengan device tersebut
       const stream = await navigator.mediaDevices.getUserMedia(constraints);
       streamRef.current = stream;
-      if (videoRef.current) {
-        videoRef.current.srcObject = stream;
-        await videoRef.current.play();
+
+      let video = videoRef.current;
+      if (!video) {
+        await new Promise((resolve) => requestAnimationFrame(resolve));
+        video = videoRef.current;
+      }
+      if (video) {
+        video.srcObject = stream;
+        video.addEventListener("loadedmetadata", syncRotate, { once: true });
+        await video.play();
+        syncRotate();
       }
 
-      // 3. Opsional: konek ke IPC Electron (Sony dll)
       if (window.kiosk?.camera) {
         await window.kiosk.camera.connect();
       }
@@ -57,7 +84,6 @@ export function useCameraPreview() {
       setReady(true);
     } catch (err) {
       console.error("Camera preview failed", err);
-      // NotReadableError biasanya artinya device sedang dipakai app lain
       if (err && err.name === "NotReadableError") {
         alert(
           "Kamera / capture card tidak bisa diakses.\n" +
@@ -66,7 +92,7 @@ export function useCameraPreview() {
       }
       setReady(false);
     }
-  }, []);
+  }, [syncRotate]);
 
   const stop = useCallback(() => {
     if (streamRef.current) {
@@ -76,5 +102,15 @@ export function useCameraPreview() {
     setReady(false);
   }, []);
 
-  return { videoRef, start, stop, ready };
+  useEffect(() => {
+    const onMeta = () => syncRotate();
+    window.addEventListener("resize", onMeta);
+    window.addEventListener("orientationchange", onMeta);
+    return () => {
+      window.removeEventListener("resize", onMeta);
+      window.removeEventListener("orientationchange", onMeta);
+    };
+  }, [syncRotate]);
+
+  return { videoRef, start, stop, ready, rotateDeg };
 }

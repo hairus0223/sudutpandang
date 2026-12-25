@@ -10,6 +10,7 @@ import { useKioskPreview } from "./hooks/useKioskPreview";
 import { useKioskAudio } from "./services/audio";
 import { useSessionTimer } from "./hooks/useSessionTimer";
 import { useCameraPreview } from "./hooks/useCameraPreview";
+import { previewRotateClass } from "./lib/cameraPreviewLayout.js";
 import { useViewportLayout } from "./hooks/useViewportLayout";
 import { AiSessionIntro } from "./components/AiSessionIntro";
 import { PassportGuideOverlay } from "./components/PassportGuideOverlay";
@@ -128,8 +129,15 @@ export function App() {
       onPreviewUpdate: handlePreviewUpdate,
     });
 
-  const { videoRef, start: startCameraPreview, stop: stopCameraPreview } = useCameraPreview();
+  const {
+    videoRef,
+    start: startCameraPreview,
+    stop: stopCameraPreview,
+    rotateDeg,
+  } = useCameraPreview();
   startCameraPreviewRef.current = startCameraPreview;
+  const rotateDegRef = useRef(0);
+  rotateDegRef.current = rotateDeg;
 
   const clearCaptureTimers = useCallback(() => {
     if (countdownTimerRef.current) {
@@ -448,7 +456,7 @@ export function App() {
 
     if (!captured) {
       try {
-        await triggerWebcamCapture(videoRef.current);
+        await triggerWebcamCapture(videoRef.current, { rotateDeg: rotateDegRef.current });
         captured = true;
       } catch (webcamErr) {
         console.warn("Webcam dev capture failed", webcamErr);
@@ -648,10 +656,11 @@ export function App() {
               style={videoWrapperStyle}
             >
               <video
-                className="preview-video"
+                className={`preview-video ${previewRotateClass(rotateDeg)}`.trim()}
                 ref={videoRef}
                 playsInline
                 muted
+                data-preview-rotate={rotateDeg}
               />
               {isPasPhoto ? (
                 <PassportGuideOverlay
